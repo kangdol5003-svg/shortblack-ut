@@ -2071,7 +2071,7 @@ window.LB_TRACK = { screen, send };
      스크롤은 이어지는 동안 하나의 '탐색' 단위로 합친다. 진행자 메모도 단위로 끼워 넣을 수 있다. */
 (function () {
 'use strict';
-const KEY = 'lbt_v1', FB_WIN = 1500;
+const KEY = 'lbt_v1' + (window.LB_LABEL && window.LB_LABEL !== 'V0 재현' ? '_' + window.LB_LABEL : ''), FB_WIN = 1500;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -2198,7 +2198,7 @@ function resultHTML(c) {
 const FORM = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSfDv5bPr0YvSi8BDQblRed7Kz-vMRGLaU_KKiikbsJ35BOK6w/formResponse',
   pid: 'entry.1217296434', ver: 'entry.863526066', task: 'entry.1622329957', sum: 'entry.1090666288', json: 'entry.1713871914' };
 const CELL = 45000; // 구글 시트 한 칸 최대 5만 자
-function version() { const m = location.pathname.match(/\/(v\d+)\b/i); return m ? m[1].toUpperCase() : (location.protocol === 'file:' ? '로컬 파일' : location.pathname); }
+function version() { const m = location.pathname.match(/\/(v\d+)\b/i); return m ? m[1].toUpperCase() : (window.LB_LABEL ? window.LB_LABEL + (location.protocol === 'file:' ? ' (로컬 파일)' : '') : location.pathname); }
 function compactJSON() {
   const base = { participant: st.pid, version: version(), task: st.task, startedAt: new Date(st.t0).toISOString(), doneAt: st.done ? new Date(st.done).toISOString() : null,
     sessions: st.sessions.map(s => ({ n: s.n, name: s.name, title: s.title, from: s.from, via: s.via, sec: Math.round(((s.end || st.done || Date.now()) - s.start) / 1000), depth: s.maxDepth,

@@ -87,6 +87,31 @@
 .lbt-legend{padding:8px 20px 12px;font-size:11px;color:#888;border-top:1px solid #f0f0f0;background:#fff;flex:none}
 .lbt-legend b{color:#191919}
 
+.lbt-task{display:flex;gap:6px;padding:0 20px 10px}
+.lbt-task input{flex:1;min-width:0;border:1px solid #e2e2e2;border-radius:10px;padding:9px 11px;font:13px Pretendard,sans-serif}
+.lbt-task .done{flex:none;padding:0 18px;border-radius:10px;background:#1fbf5f;color:#fff;font-weight:800;font-size:14px}
+.lbt-task .done:hover{background:#18a752}
+.lbt-task .done.again{background:#fff;color:#191919;border:1px solid #191919}
+.lbt.isdone .lbt-hd .clk{color:#1fbf5f}
+.lbt-u .ty.done{background:#1fbf5f;color:#fff}
+.lbt-res{background:#fff;border:2px solid #1fbf5f;border-radius:14px;padding:14px;margin-bottom:12px}
+.lbt-res .h{display:flex;align-items:center;gap:10px}
+.lbt-res .ok{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#1fbf5f;color:#fff;font-weight:800}
+.lbt-res .h b{display:block;font-size:15px}.lbt-res .h small{color:#777;font-size:12px}
+.lbt-res .tt{margin-left:auto;font:700 18px ui-monospace,Menlo,monospace}
+.lbt-res .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;text-align:center;font-size:11px;color:#777}
+.lbt-res .g div{background:#f6f6f6;border-radius:8px;padding:6px}.lbt-res .g b{display:block;font-size:16px;color:#191919}
+.lbt-res .g .bad b{color:#e5483a}
+.lbt-res .fl{margin-top:10px;font-size:12px;color:#444;line-height:1.6}
+.lbt-res .ln{margin-top:4px;font-size:12px;color:#666}
+.lbt-res .hint{margin-top:8px;font-size:11px;color:#999}
+
+.lbt-tools .btn.send{background:#191919;color:#fff;border-color:#191919}
+.lbt-tools .btn.send:hover{background:#333}
+.lbt-tools .btn.send.ok{background:#1fbf5f;border-color:#1fbf5f}
+.lbt-tools .btn.send.fail{background:#e5483a;border-color:#e5483a}
+.lbt-tools .btn.send:disabled{opacity:.7}
+
 </style>
 </head>
 <body>
@@ -2046,13 +2071,13 @@ window.LB_TRACK = { screen, send };
      스크롤은 이어지는 동안 하나의 '탐색' 단위로 합친다. 진행자 메모도 단위로 끼워 넣을 수 있다. */
 (function () {
 'use strict';
-const KEY = 'lbt_v1', FB_WIN = 1500;
+const KEY = 'lbt_v1' + (window.LB_LABEL && window.LB_LABEL !== 'V0 재현' ? '_' + window.LB_LABEL : ''), FB_WIN = 1500;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 let st = load() || fresh('P1');
 let filter = 'all', paused = false, follow = true, resetArm = 0;
-function fresh(pid) { return { pid, t0: Date.now(), sessions: [], seq: 0 }; }
+function fresh(pid, task) { return { pid, task: task || '', t0: Date.now(), sessions: [], seq: 0, done: 0 }; }
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && v.sessions ? v : null; } catch (e) { return null; } }
 let saveT = null; function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { } }, 300); }
 const cur = () => st.sessions[st.sessions.length - 1];
@@ -2069,7 +2094,7 @@ function lastAction(s, t) {
   return null;
 }
 function handle(m) {
-  if (paused) return;
+  if (paused || st.done) return;
   if (!st.sessions.length) { openSession(m.type === 'hello' || m.type === 'route' ? m : { t: m.t, name: '홈', path: '/' }); }
   const s = cur();
   switch (m.type) {
@@ -2126,7 +2151,7 @@ function counts() {
 }
 
 /* ── 화면 ── */
-const TY = { click: '탭', drag: '끌기', hwheel: '휠', input: '입력', enter: '엔터', select: '선택', browse: '스크롤', memo: '메모', system: '반응', entry: '진입' };
+const TY = { done: '완료', click: '탭', drag: '끌기', hwheel: '휠', input: '입력', enter: '엔터', select: '선택', browse: '스크롤', memo: '메모', system: '반응', entry: '진입' };
 function unitHTML(u, s, now) {
   const fl = flags(u, now); const fbs = u.fb.concat(fl);
   if (filter === 'act' && (u.type === 'browse' || u.type === 'system')) return '';
@@ -2140,13 +2165,14 @@ function unitHTML(u, s, now) {
 let rafP = 0; function schedule() { if (!rafP) rafP = requestAnimationFrame(() => { rafP = 0; render(); }); }
 function render() {
   const now = Date.now(); const c = counts(); const list = $('#lbtList');
-  $('#lbtPanel').classList.toggle('paused', paused);
+  $('#lbtPanel').classList.toggle('paused', paused || !!st.done); $('#lbtPanel').classList.toggle('isdone', !!st.done);
+  const db = $('#lbtDone'); db.textContent = st.done ? '다시 기록' : '완료'; db.classList.toggle('again', !!st.done);
   $('#lbtStats').innerHTML = `<div><b>${st.sessions.length}</b><span>세션</span></div><div><b>${c.units}</b><span>피드백 단위</span></div><div class="${c.dead ? 'bad' : ''}"><b>${c.dead}</b><span>반응 없음</span></div><div class="${c.rage ? 'bad' : ''}"><b>${c.rage}</b><span>반복 클릭</span></div>`;
   $('#lbtFlow').innerHTML = st.sessions.map((s, i) => `${i ? '<i>›</i>' : ''}<button data-s="${s.n}" class="${i === st.sessions.length - 1 ? 'cur' : ''}">${esc(s.name.replace('마이페이지 · ', '마이 · ').replace('플레이 · ', ''))}</button>`).join('');
   $('#lbtFlow').scrollLeft = 1e6;
   if (!st.sessions.length) { list.innerHTML = '<div class="lbt-empty">왼쪽 화면을 조작하면<br>여기에 세션과 피드백 단위가 쌓입니다.</div>'; return; }
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-  list.innerHTML = st.sessions.map((s, i) => {
+  list.innerHTML = (st.done ? resultHTML(c) : '') + st.sessions.map((s, i) => {
     const last = i === st.sessions.length - 1; const end = s.end || now;
     const issues = s.units.reduce((a, u) => a + (flags(u, now).length ? 1 : 0), 0);
     const units = s.units.map(u => unitHTML(u, s, now)).join('');
@@ -2156,9 +2182,44 @@ function render() {
       <div class="r2"><span class="via">${s.from ? `${esc(s.from)}에서${s.via ? ` · ‘${esc(s.via)}’` : ''}` : '시작 화면'}</span><span>단위 ${s.units.length - 1}</span>${issues ? `<span class="warn">문제 ${issues}</span>` : ''}<span class="depth" title="스크롤 최대 깊이 ${s.maxDepth}%"><i style="width:${s.maxDepth}%"></i></span></div></button>
       <div class="lbt-units">${units || '<div class="lbt-u"><span></span><span></span><div class="tx" style="color:#aaa">해당하는 단위 없음</div></div>'}</div></section>`;
   }).join('');
-  if (follow && atBottom !== false) list.scrollTop = list.scrollHeight;
+  if (st.done && st._jump) { list.scrollTop = 0; st._jump = 0; } else if (follow && atBottom !== false) list.scrollTop = list.scrollHeight;
 }
 
+function resultHTML(c) {
+  const tot = st.done - st.t0; const iss = c.dead + c.rage;
+  const longest = st.sessions.slice().sort((a, b) => ((b.end || st.done) - b.start) - ((a.end || st.done) - a.start))[0];
+  return `<section class="lbt-res"><div class="h"><span class="ok">✓</span><div><b>완료</b><small>${esc(st.pid)}${st.task ? ' · ' + esc(st.task) : ''}</small></div><span class="tt">${mmss(tot)}</span></div>
+    <div class="g"><div><b>${st.sessions.length}</b>세션</div><div><b>${c.units}</b>피드백 단위</div><div class="${iss ? 'bad' : ''}"><b>${iss}</b>문제</div></div>
+    <p class="fl">${st.sessions.map(s => esc(s.name.replace('마이페이지 · ', '마이 · '))).join(' → ')}</p>
+    ${longest ? `<p class="ln">가장 오래 머문 화면: <b>${esc(longest.name)}</b> ${mmss((longest.end || st.done) - longest.start)}</p>` : ''}
+    <p class="hint">${st.sent && st.sent.length ? `연구자에게 보냄 ✓ ${new Date(st.sent[st.sent.length - 1]).toTimeString().slice(0, 5)}` : '완료하면 연구자에게 자동으로 보내집니다.'} 다음 참가자는 ‘새 참가자’, 이어서 기록하려면 ‘다시 기록’.</p></section>`;
+}
+/* ── 연구자에게 보내기: 구글 설문지(롱블랙 UT 행동 기록 수집)로 제출 → 연결된 구글 시트에 한 줄씩 쌓임 ── */
+const FORM = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSfDv5bPr0YvSi8BDQblRed7Kz-vMRGLaU_KKiikbsJ35BOK6w/formResponse',
+  pid: 'entry.1217296434', ver: 'entry.863526066', task: 'entry.1622329957', sum: 'entry.1090666288', json: 'entry.1713871914' };
+const CELL = 45000; // 구글 시트 한 칸 최대 5만 자
+function version() { const m = location.pathname.match(/\/(v\d+)\b/i); return m ? m[1].toUpperCase() : (window.LB_LABEL ? window.LB_LABEL + (location.protocol === 'file:' ? ' (로컬 파일)' : '') : location.pathname); }
+function compactJSON() {
+  const base = { participant: st.pid, version: version(), task: st.task, startedAt: new Date(st.t0).toISOString(), doneAt: st.done ? new Date(st.done).toISOString() : null,
+    sessions: st.sessions.map(s => ({ n: s.n, name: s.name, title: s.title, from: s.from, via: s.via, sec: Math.round(((s.end || st.done || Date.now()) - s.start) / 1000), depth: s.maxDepth,
+      units: s.units.map(u => ({ at: Math.round((u.t - s.start) / 1000), type: u.type, label: u.label, value: u.value, fb: u.fb.map(f => f.label), flag: flags(u, st.done || Date.now()).map(f => f.label) })) })) };
+  let j = JSON.stringify(base);
+  if (j.length > CELL) { base.sessions.forEach(s => s.units.forEach(u => delete u.value)); j = JSON.stringify(base); }
+  return j.length > CELL ? j.slice(0, CELL) + '…(잘림)' : j;
+}
+let sending = false;
+function sendRecord(why) {
+  const b = $('#lbtSend'); if (sending || !st.sessions.length) return; sending = true; b.textContent = '보내는 중…'; b.disabled = true;
+  const body = new URLSearchParams();
+  body.append(FORM.pid, st.pid); body.append(FORM.ver, version()); body.append(FORM.task, (st.task || '(과제 미입력)') + (st.done ? ` · 완료 ${mmss(st.done - st.t0)}` : ' · 진행 중') + ` · ${why}`);
+  body.append(FORM.sum, summary().slice(0, CELL)); body.append(FORM.json, compactJSON());
+  fetch(FORM.url, { method: 'POST', mode: 'no-cors', body }).then(() => {
+    (st.sent = st.sent || []).push(Date.now()); save();
+    b.textContent = '보냄 ✓ ' + new Date().toTimeString().slice(0, 5); b.classList.add('ok');
+  }).catch(() => {
+    const ok = fallback(summary()); b.textContent = ok ? '전송 실패 · 요약을 복사해 둠' : '전송 실패 · 다시 누르기'; b.classList.add('fail');
+  }).finally(() => { sending = false; b.disabled = false; setTimeout(() => { b.textContent = '나에게 보내기'; b.classList.remove('ok', 'fail'); }, 4000); render(); });
+}
 /* ── 조작 ── */
 function exportJSON() {
   const data = JSON.stringify({ participant: st.pid, startedAt: new Date(st.t0).toISOString(), sessions: st.sessions }, null, 2);
@@ -2166,7 +2227,7 @@ function exportJSON() {
   catch (e) { }
 }
 function summary() {
-  const now = Date.now(); const c = counts(); const L = [`# UT 행동 기록 · ${st.pid}`, `세션 ${st.sessions.length} · 피드백 단위 ${c.units} · 반응 없음 ${c.dead} · 반복 클릭 ${c.rage}`, '', `흐름: ${st.sessions.map(s => s.name).join(' → ')}`, ''];
+  const now = st.done || Date.now(); const c = counts(); const L = [`# UT 행동 기록 · ${st.pid}${st.task ? ' · 과제: ' + st.task : ''}`, st.done ? `결과: 완료 · 총 ${mmss(st.done - st.t0)}` : '결과: 진행 중', `세션 ${st.sessions.length} · 피드백 단위 ${c.units} · 반응 없음 ${c.dead} · 반복 클릭 ${c.rage}`, '', `흐름: ${st.sessions.map(s => s.name).join(' → ')}`, ''];
   st.sessions.forEach(s => {
     L.push(`## S${s.n} ${s.name}${s.title ? ' · ' + s.title : ''} (${mmss((s.end || now) - s.start)}, 스크롤 ${s.maxDepth}%)`);
     s.units.forEach(u => { if (u.type === 'entry') return; const f = u.fb.concat(flags(u, now)).map(x => x.label).join(', '); L.push(`- +${mmss(u.t - s.start)} [${TY[u.type]}] ${u.label}${u.value && u.type !== 'browse' ? ` “${u.value}”` : ''}${u.type === 'browse' ? ` (최대 ${u.max}%)` : ''}${f ? ` → ${f}` : ''}`); });
@@ -2188,30 +2249,39 @@ function addMemo(text) {
 function mount(host) {
   host.insertAdjacentHTML('beforeend', `<aside class="lbt" id="lbtPanel" aria-label="UT 행동 트래커">
     <div class="lbt-hd"><div class="ttl"><i class="dot"></i>행동 트래커</div><input class="pid" id="lbtPid" value="${esc(st.pid)}" aria-label="참가자"><span class="clk" id="lbtClk">0:00</span></div>
+    <div class="lbt-task"><input id="lbtTask" placeholder="과제  예) 오늘의 노트에서 문장 하나 스크랩하기" value="${esc(st.task || '')}" autocomplete="off"><button id="lbtDone" class="done">완료</button></div>
     <div class="lbt-stats" id="lbtStats"></div>
     <div class="lbt-tools"><div class="seg" id="lbtSeg"><button data-f="all" class="on">전체</button><button data-f="act">행동만</button><button data-f="issue">문제만</button></div><span class="sp"></span>
-      <button class="btn" id="lbtPause">일시정지</button><button class="btn" id="lbtCopy">요약 복사</button><button class="btn" id="lbtJson">JSON</button><button class="btn" id="lbtReset">새 참가자</button></div>
+      <button class="btn" id="lbtPause">일시정지</button><button class="btn send" id="lbtSend">나에게 보내기</button><button class="btn" id="lbtReset">새 참가자</button></div>
     <div class="lbt-flow" id="lbtFlow"></div>
     <div class="lbt-list" id="lbtList"></div>
     <form class="lbt-memo" id="lbtMemo"><input id="lbtMemoIn" placeholder="관찰 메모 → 지금 세션에 기록 (Enter)" autocomplete="off"><button>메모</button></form>
     <div class="lbt-legend"><b>세션</b> 화면 하나에 머문 구간 · <b>피드백 단위</b> 행동 1번 + 1.5초 안의 앱 반응</div></aside>`);
   $('#lbtSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $$('#lbtSeg button').forEach(x => x.classList.toggle('on', x === b)); render(); });
   $('#lbtPause').addEventListener('click', e => { paused = !paused; e.target.textContent = paused ? '다시 기록' : '일시정지'; render(); });
-  $('#lbtCopy').addEventListener('click', e => copySummary(e.target));
-  $('#lbtJson').addEventListener('click', exportJSON);
+  $('#lbtSend').addEventListener('click', () => sendRecord('수동'));
   $('#lbtReset').addEventListener('click', e => {
     const b = e.target;
     if (Date.now() - resetArm > 3000) { resetArm = Date.now(); b.textContent = '한 번 더 누르면 초기화'; b.classList.add('warn'); setTimeout(() => { b.textContent = '새 참가자'; b.classList.remove('warn'); }, 3000); return; }
     const n = (st.pid.match(/\d+/) || [0])[0]; const pid = st.pid.replace(/\d+$/, '') + (+n + 1);
-    st = fresh(/\d+$/.test(st.pid) ? pid : st.pid + '2'); $('#lbtPid').value = st.pid; resetArm = 0; b.textContent = '새 참가자'; b.classList.remove('warn');
+    st = fresh(/\d+$/.test(st.pid) ? pid : st.pid + '2', st.task); $('#lbtTask').value = st.task; $('#lbtPid').value = st.pid; resetArm = 0; b.textContent = '새 참가자'; b.classList.remove('warn');
     save(); const f = document.getElementById('lbfFrame'); if (f && f.dataset.src) f.srcdoc = f.dataset.src; render();
+  });
+  $('#lbtTask').addEventListener('change', e => { st.task = e.target.value.trim(); save(); });
+  $('#lbtDone').addEventListener('click', () => {
+    if (st.done) { st.done = 0; save(); render(); return; } // 다시 기록
+    if (!st.sessions.length) return;
+    st.task = $('#lbtTask').value.trim(); st.done = Date.now(); st._jump = 1;
+    const s = cur(); s.end = st.done;
+    s.units.push({ id: ++st.seq, t: st.done, type: 'done', label: st.task ? `과제 완료 · ${st.task}` : '과제 완료', value: `총 ${mmss(st.done - st.t0)}`, fb: [] });
+    save(); render(); sendRecord('완료 시 자동');
   });
   $('#lbtPid').addEventListener('change', e => { st.pid = e.target.value.trim() || 'P1'; save(); });
   $('#lbtMemo').addEventListener('submit', e => { e.preventDefault(); addMemo($('#lbtMemoIn').value); $('#lbtMemoIn').value = ''; });
   $('#lbtFlow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const el = document.getElementById('lbtS' + b.dataset.s); const s = st.sessions[b.dataset.s - 1]; if (s) s.fold = false; follow = false; render(); const el2 = document.getElementById('lbtS' + b.dataset.s); if (el2) $('#lbtList').scrollTop = el2.offsetTop - 8; });
   $('#lbtList').addEventListener('click', e => { const h = e.target.closest('[data-fold]'); if (!h) return; const s = st.sessions[h.dataset.fold - 1]; s.fold = !(s.fold); follow = false; render(); });
   $('#lbtList').addEventListener('scroll', () => { const l = $('#lbtList'); follow = l.scrollHeight - l.scrollTop - l.clientHeight < 40; }, { passive: true });
-  setInterval(() => { $('#lbtClk').textContent = mmss(Date.now() - st.t0); if (!paused) render(); }, 1000);
+  setInterval(() => { $('#lbtClk').textContent = mmss((st.done || Date.now()) - st.t0); if (!paused && !st.done) render(); }, 1000);
   render();
 }
 const $$ = s => document.querySelectorAll(s);

@@ -2076,7 +2076,7 @@ window.LB_TRACK = { screen, send };
      스크롤은 이어지는 동안 하나의 '탐색' 단위로 합친다. 진행자 메모도 단위로 끼워 넣을 수 있다. */
 (function () {
 'use strict';
-const KEY = 'lbt_v1__ut_v4', FB_WIN = 1500;
+const KEY = 'lbt_v1__ut_v4' + (window.LB_LABEL && window.LB_LABEL !== 'V0 재현' ? '_' + window.LB_LABEL : ''), FB_WIN = 1500;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -2203,7 +2203,7 @@ function resultHTML(c) {
 const FORM = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSfDv5bPr0YvSi8BDQblRed7Kz-vMRGLaU_KKiikbsJ35BOK6w/formResponse',
   pid: 'entry.1217296434', ver: 'entry.863526066', task: 'entry.1622329957', sum: 'entry.1090666288', json: 'entry.1713871914' };
 const CELL = 45000; // 구글 시트 한 칸 최대 5만 자
-function version() { const m = location.pathname.match(/\/(v\d+)\b/i); return m ? m[1].toUpperCase() : (location.protocol === 'file:' ? '로컬 파일' : location.pathname); }
+function version() { const m = location.pathname.match(/\/(v\d+)\b/i); return m ? m[1].toUpperCase() : (window.LB_LABEL ? window.LB_LABEL + (location.protocol === 'file:' ? ' (로컬 파일)' : '') : location.pathname); }
 function compactJSON() {
   const base = { participant: st.pid, version: version(), task: st.task, startedAt: new Date(st.t0).toISOString(), doneAt: st.done ? new Date(st.done).toISOString() : null,
     sessions: st.sessions.map(s => ({ n: s.n, name: s.name, title: s.title, from: s.from, via: s.via, sec: Math.round(((s.end || st.done || Date.now()) - s.start) / 1000), depth: s.maxDepth,
@@ -2320,8 +2320,8 @@ window.LBT = { mount, state: () => st, summary };
  "id": "v4",
  "label": "V4",
  "base_file": "base/longblack_play.html",
- "base_sha": "3d75eba29cacd09a9abc6878493eea6ef46a2d36",
- "built": "2026-11-23 22:04",
+ "base_sha": "a54a71c1fbf75d41ae443655c6c6fa4ce6c5ec3f",
+ "built": "2026-11-29 23:13",
  "purpose": "홈의 게임 배너 자리에서 문장 운세(내 스크랩 문장으로 만드는 오늘의 카드)로 유도했을 때, 참가자가 들어가는지·스크랩 문장을 다시 보는지",
  "log": [
   {
@@ -2343,6 +2343,10 @@ window.LBT = { mount, state: () => st, summary };
   {
    "date": "2026-11-23",
    "what": "사용자가 V4에서 '운세 확인하기'는 없어져야 한다며 버튼을 '오늘의 추천 노트 보러가기 >'로 정함, 연결 화면은 '일단 문장 운세 그대로' → 버튼을 운세 여부와 상관없이 '오늘의 추천 노트 보러가기 ›' 하나로. 누르면 문장 운세(#/play/fortune)"
+  },
+  {
+   "date": "2026-11-29",
+   "what": "사용자가 'V2 기준으로 행동 트래커 부분만 V1·V3·V4에서 동일하도록' 요청 → 기준본의 트래커 3덩어리(바깥 스타일·앱 안 행동 수집기·트래커 패널)를 V2 것으로 교체. 앱 화면·데이터·배너 수정은 그대로, 위쪽 버전 이름(시작 코드)도 그대로"
   }
  ],
  "edits": [
